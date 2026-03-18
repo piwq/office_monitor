@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Office Monitor AI</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+    <style>
+        /* Минимальные кастомные стили для каркаса */
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-wrap: nowrap;
+            background-color: #121212; /* Глубокий темный фон */
+        }
+
+        .sidebar {
+            width: 280px;
+            background-color: #1a1d20; /* Чуть светлее фона для контраста */
+            border-right: 1px solid #2b3035;
+        }
+
+        .sidebar .nav-link {
+            color: #a5a5a5;
+            border-radius: 0.375rem;
+            margin-bottom: 0.2rem;
+            transition: all 0.2s;
+        }
+
+        .sidebar .nav-link:hover {
+            background-color: #2b3035;
+            color: #fff;
+        }
+
+        /* Активный пункт меню (Добавлен !important для гарантии приоритета над Bootstrap) */
+        .sidebar .nav-link.active {
+            background-color: #0d6efd !important;
+            color: white !important;
+            box-shadow: 0 4px 6px rgba(13, 110, 253, 0.2);
+        }
+
+        .main-content {
+            flex-grow: 1;
+            overflow-y: auto;
+            height: 100vh;
+        }
+
+        /* Стили для будущих карточек */
+        .custom-card {
+            background-color: #1a1d20;
+            border: 1px solid #2b3035;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar d-flex flex-column flex-shrink-0 p-3 shadow-sm">
+        <a href="{% url 'dashboard' %}" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none">
+            <i class="bi bi-camera-video-fill fs-3 me-3 text-primary"></i>
+            <span class="fs-4 fw-bold tracking-tight">Flora-AI Cam</span>
+        </a>
+        <hr class="text-secondary mt-3 mb-3">
+
+        <ul class="nav nav-pills flex-column mb-auto">
+            <li class="nav-item">
+                <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                    <i class="bi bi-speedometer2 me-2"></i> Дашборд (Live)
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'employee_list' %}" class="nav-link {% if request.resolver_match.url_name == 'employee_list' %}active{% endif %}">
+                    <i class="bi bi-people-fill me-2"></i> Сотрудники
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'event_logs' %}" class="nav-link {% if request.resolver_match.url_name == 'event_logs' %}active{% endif %}">
+                    <i class="bi bi-card-list me-2"></i> Журнал событий
+                </a>
+            </li>
+            <li>
+                <a href="{% url 'camera_list' %}" class="nav-link {% if request.resolver_match.url_name == 'camera_list' %}active{% endif %}">
+                    <i class="bi bi-webcam-fill me-2"></i> Камеры
+                </a>
+            </li>
+        </ul>
+
+        <hr class="text-secondary">
+
+        <div class="dropdown">
+            <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" id="dropdownUser1" data-bs-toggle="dropdown" aria-expanded="false">
+                <img src="https://ui-avatars.com/api/?name=Admin&background=0d6efd&color=fff" alt="" width="32" height="32" class="rounded-circle me-2">
+                <strong>Администратор</strong>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark text-small shadow" aria-labelledby="dropdownUser1">
+                <li><a class="dropdown-item" href="/admin/" target="_blank">
+                    <i class="bi bi-gear-fill me-2"></i>Django Админка
+                </a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="dropdown-item text-danger">
+                            <i class="bi bi-box-arrow-right me-2"></i>Выйти
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Toast-уведомления -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 9999">
+        <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="toastMessage">Готово</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Баннер потери соединения (HTMX) -->
+    <div id="connection-error" class="alert alert-danger m-0 text-center rounded-0 d-none" style="position:fixed;top:0;left:0;right:0;z-index:9998;">
+        <i class="bi bi-wifi-off me-2"></i>Соединение с сервером потеряно...
+    </div>
+
+    <div class="main-content p-4 p-md-5">
+        {% block content %}
+        {% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.body.addEventListener('htmx:configRequest', (event) => {
+            event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
+        });
+
+        // Toast-уведомления через HTMX-события
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('liveToast');
+            toast.className = `toast align-items-center text-bg-${type} border-0`;
+            document.getElementById('toastMessage').textContent = message;
+            new bootstrap.Toast(toast, { delay: 3000 }).show();
+        }
+
+        document.body.addEventListener('showToast', (e) => {
+            showToast(e.detail.message, e.detail.type || 'success');
+        });
+
+        // Баннер при ошибке HTMX-запросов
+        document.body.addEventListener('htmx:sendError', () => {
+            document.getElementById('connection-error').classList.remove('d-none');
+        });
+        document.body.addEventListener('htmx:afterRequest', (e) => {
+            if (e.detail.successful) {
+                document.getElementById('connection-error').classList.add('d-none');
+            }
+        });
+    </script>
+</body>
+</html>

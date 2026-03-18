@@ -1,0 +1,164 @@
+{% extends 'tracker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold m-0">Live Мониторинг</h2>
+    <span class="badge bg-success bg-opacity-10 text-success border border-success p-2">
+        <i class="bi bi-record-circle-fill me-1"></i> Система активна
+    </span>
+</div>
+
+{# ── Статистика ── #}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="custom-card p-3 d-flex align-items-center gap-3">
+            <i class="bi bi-camera-video-fill fs-2 text-info"></i>
+            <div>
+                <div class="text-muted small">Фиксаций сегодня</div>
+                <div class="fw-bold fs-4 text-light">{{ detections_today }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="custom-card p-3 d-flex align-items-center gap-3">
+            <i class="bi bi-people-fill fs-2 text-success"></i>
+            <div>
+                <div class="text-muted small">Сотрудников замечено</div>
+                <div class="fw-bold fs-4 text-light">{{ employees_today }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="custom-card p-3 d-flex align-items-center gap-3">
+            <i class="bi bi-hdd-network-fill fs-2 text-primary"></i>
+            <div>
+                <div class="text-muted small">Камер активно</div>
+                <div class="fw-bold fs-4 text-light">{{ active_cameras }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ── Камера + Сотрудники ── #}
+<div class="row g-4 mb-4">
+    {# Live камера #}
+    <div class="col-lg-8">
+        <div class="custom-card shadow-sm overflow-hidden h-100">
+            <div class="bg-dark p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-camera-video-fill me-2 text-info"></i>Live камера
+                </h5>
+                <span id="camera-status-badge" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary">
+                    <i class="bi bi-circle me-1"></i>Подключение...
+                </span>
+            </div>
+            <div class="p-0 text-center bg-black position-relative" style="min-height: 360px;">
+                <img src="{% url 'camera_stream' %}"
+                     alt="Live камера"
+                     class="w-100"
+                     style="max-height: 520px; object-fit: contain;"
+                     id="camera-feed"
+                     onload="cameraOnline()"
+                     onerror="cameraOffline()">
+                <div id="camera-offline" class="d-none position-absolute top-50 start-50 translate-middle text-muted text-center">
+                    <i class="bi bi-camera-video-off fs-1 d-block mb-3"></i>
+                    <div>Камера недоступна</div>
+                    <small>Проверьте подключение или запустите систему</small>
+                    <div class="mt-3">
+                        <button class="btn btn-sm btn-outline-info" onclick="retryCamera()">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Повторить
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Сотрудники #}
+    <div class="col-lg-4">
+        <div class="custom-card h-100 shadow-sm p-0 overflow-hidden">
+            <div class="bg-dark p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="bi bi-person-badge me-2 text-primary"></i>Сотрудники</h5>
+                <span class="badge bg-primary rounded-pill">{{ employees|length }}</span>
+            </div>
+            <ul class="list-group list-group-flush" style="max-height: 440px; overflow-y: auto;">
+                {% for employee in employees %}
+                <li class="list-group-item bg-transparent border-secondary d-flex justify-content-between align-items-center py-3">
+                    <div class="d-flex align-items-center">
+                        {% if employee.avatar_url %}
+                            <img src="{{ employee.avatar_url }}" alt="" class="rounded-circle me-3 border border-secondary" style="width: 40px; height: 40px; object-fit: cover;">
+                        {% else %}
+                            <div class="rounded-circle bg-secondary d-flex justify-content-center align-items-center text-white fw-bold me-3" style="width: 40px; height: 40px;">
+                                {{ employee.first_name|first }}{{ employee.last_name|first }}
+                            </div>
+                        {% endif %}
+                        <div>
+                            <strong class="d-block text-light">{{ employee.first_name }} {{ employee.last_name }}</strong>
+                            <small class="text-muted">{{ employee.position }}</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'employee_profile' employee.id %}" class="btn btn-sm btn-outline-secondary rounded-circle">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                {% empty %}
+                <li class="list-group-item bg-transparent text-muted text-center py-4">Нет активных сотрудников</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+{# ── Журнал фиксаций (Реалтайм) ── #}
+<div class="custom-card shadow-sm overflow-hidden">
+    <div class="bg-dark p-3 border-bottom border-secondary">
+        <h5 class="card-title mb-0"><i class="bi bi-clock-history me-2 text-info"></i>Журнал фиксаций (Реалтайм)</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0 align-middle">
+            <thead class="table-active text-muted">
+                <tr>
+                    <th class="py-3 px-4" style="width:54px"></th>
+                    <th>Время</th>
+                    <th>Сотрудник</th>
+                    <th>Локация</th>
+                    <th>Уверенность AI</th>
+                </tr>
+            </thead>
+            <tbody hx-get="{% url 'get_latest_logs' %}"
+                   hx-trigger="every 2s"
+                   hx-swap="innerHTML">
+                {% include 'tracker/partials/_log_rows.html' %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function cameraOnline() {
+    document.getElementById('camera-offline').classList.add('d-none');
+    document.getElementById('camera-feed').style.display = '';
+    const badge = document.getElementById('camera-status-badge');
+    badge.className = 'badge bg-success bg-opacity-10 text-success border border-success';
+    badge.innerHTML = '<i class="bi bi-broadcast me-1"></i>В эфире';
+}
+
+function cameraOffline() {
+    document.getElementById('camera-feed').style.display = 'none';
+    document.getElementById('camera-offline').classList.remove('d-none');
+    const badge = document.getElementById('camera-status-badge');
+    badge.className = 'badge bg-danger bg-opacity-10 text-danger border border-danger';
+    badge.innerHTML = '<i class="bi bi-x-circle me-1"></i>Оффлайн';
+}
+
+function retryCamera() {
+    const img = document.getElementById('camera-feed');
+    img.style.display = '';
+    document.getElementById('camera-offline').classList.add('d-none');
+    const badge = document.getElementById('camera-status-badge');
+    badge.className = 'badge bg-secondary bg-opacity-10 text-secondary border border-secondary';
+    badge.innerHTML = '<i class="bi bi-circle me-1"></i>Подключение...';
+    img.src = '{% url "camera_stream" %}?' + Date.now();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+<div class="modal fade show d-block" id="editEmployeeModal" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title text-light">Редактирование: {{ employee.first_name }}</h5>
+        <button type="button" class="btn-close btn-close-white" onclick="document.getElementById('edit-modal-container').innerHTML = '';"></button>
+      </div>
+
+      <form hx-post="{% url 'edit_employee' employee.id %}"
+            hx-target="#employee-row-{{ employee.id }}"
+            hx-swap="outerHTML"
+            hx-encoding="multipart/form-data">
+
+          <div class="modal-body">
+              {{ form.as_p }}
+          </div>
+
+          <div class="modal-footer border-secondary">
+            <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('edit-modal-container').innerHTML = '';">Отмена</button>
+            <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+    document.body.addEventListener('closeEditModal', function() {
+        document.getElementById('edit-modal-container').innerHTML = '';
+    });
+</script>

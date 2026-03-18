@@ -1,0 +1,43 @@
+{% extends 'tracker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold m-0">Оборудование</h2>
+        <p class="text-muted mt-1 mb-0">Управление IP-камерами и RTSP потоками</p>
+    </div>
+    <a href="/admin/tracker/camera/add/" target="_blank" class="btn btn-primary shadow-sm">
+        <i class="bi bi-camera-video me-2"></i>Добавить камеру
+    </a>
+</div>
+
+<div class="row g-4">
+    {% for camera in cameras %}
+    <div class="col-md-4">
+        <div class="custom-card shadow-sm p-4 h-100 position-relative">
+            {% if camera.is_active %}
+                <span class="position-absolute top-0 start-100 translate-middle p-2 bg-success border border-light rounded-circle" title="В сети"></span>
+            {% else %}
+                <span class="position-absolute top-0 start-100 translate-middle p-2 bg-danger border border-light rounded-circle" title="Отключена"></span>
+            {% endif %}
+            
+            <div class="d-flex align-items-center mb-3">
+                <i class="bi bi-webcam fs-1 text-info me-3"></i>
+                <div>
+                    <h5 class="text-light fw-bold mb-0">{{ camera.name }}</h5>
+                    <small class="text-muted">ID: {{ camera.id }}</small>
+                </div>
+            </div>
+            <p class="mb-1 text-light"><i class="bi bi-ethernet me-2 text-muted"></i>{{ camera.ip_address|default:"IP не указан" }}</p>
+            <hr class="border-secondary">
+            <button class="btn btn-outline-secondary btn-sm w-100"><i class="bi bi-gear"></i> Настройки потока</button>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center text-muted py-5 custom-card shadow-sm">
+        <i class="bi bi-camera-video-off fs-1 d-block mb-3"></i>
+        Оборудование не добавлено
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

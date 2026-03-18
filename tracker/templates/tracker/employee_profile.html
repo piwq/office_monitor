@@ -1,0 +1,421 @@
+{% extends 'tracker/base.html' %}
+
+{% block content %}
+<style>
+    .timeline { position: relative; padding-left: 2rem; }
+    .timeline::before {
+        content: ''; position: absolute; left: 0.5rem; top: 0; bottom: 0;
+        width: 2px; background-color: #2b3035;
+    }
+    .timeline-item { position: relative; margin-bottom: 1.5rem; }
+    .timeline-item::before {
+        content: ''; position: absolute; left: -1.85rem; top: 0.2rem;
+        width: 12px; height: 12px; border-radius: 50%;
+        background-color: #0d6efd; border: 2px solid #1a1d20;
+    }
+    .timeline-item:first-child::before {
+        background-color: #198754;
+        box-shadow: 0 0 0 4px rgba(25, 135, 84, 0.2);
+    }
+    .photo-thumb {
+        width: 100px; height: 100px; object-fit: cover;
+        border-radius: 8px; border: 2px solid #2b3035;
+        transition: border-color 0.2s;
+    }
+    .photo-thumb:hover { border-color: #0d6efd; }
+    .photo-wrapper { position: relative; display: inline-block; }
+    .photo-delete-btn {
+        position: absolute; top: -6px; right: -6px;
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #dc3545; border: none; color: white;
+        font-size: 11px; line-height: 22px; text-align: center;
+        cursor: pointer; padding: 0;
+    }
+    .photo-set-primary-btn {
+        position: absolute; bottom: -6px; right: -6px;
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #6c757d; border: none; color: #ffc107;
+        font-size: 11px; line-height: 22px; text-align: center;
+        cursor: pointer; padding: 0; transition: background 0.15s;
+    }
+    .photo-set-primary-btn:hover { background: #495057; }
+    .photo-primary .photo-thumb { border-color: #ffc107; box-shadow: 0 0 0 3px rgba(255,193,7,0.25); }
+    .primary-badge {
+        position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+        background: #ffc107; color: #000; font-size: 10px; font-weight: 700;
+        padding: 1px 8px; border-radius: 10px; white-space: nowrap; z-index: 1;
+    }
+    .edit-field-readonly { background: transparent !important; border-color: transparent !important; color: inherit !important; pointer-events: none; }
+</style>
+
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <a href="{% url 'employee_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-2"></i>К списку сотрудников
+    </a>
+    {% if edit_mode %}
+        <span class="badge bg-warning text-dark px-3 py-2">
+            <i class="bi bi-pencil-fill me-1"></i>Режим редактирования
+        </span>
+    {% else %}
+        <a href="?edit=1" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-pencil me-2"></i>Редактировать профиль
+        </a>
+    {% endif %}
+</div>
+
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="row g-4 mb-4">
+        <!-- Карточка сотрудника -->
+        <div class="col-md-4">
+            <div class="custom-card shadow-sm p-4 text-center h-100">
+                {% if employee.avatar_url %}
+                    <img src="{{ employee.avatar_url }}" alt="" class="rounded-circle shadow-sm mb-3 border border-secondary" style="width: 90px; height: 90px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-primary d-inline-flex justify-content-center align-items-center text-white fw-bold shadow-sm mb-3"
+                         style="width: 90px; height: 90px; font-size: 2rem;">
+                        {{ employee.first_name|first }}{{ employee.last_name|first }}
+                    </div>
+                {% endif %}
+
+                {% if edit_mode %}
+                    <div class="mb-2 text-start">
+                        <label class="form-label text-muted small mb-1">Имя</label>
+                        {{ form.first_name }}
+                    </div>
+                    <div class="mb-2 text-start">
+                        <label class="form-label text-muted small mb-1">Фамилия</label>
+                        {{ form.last_name }}
+                    </div>
+                    <div class="mb-3 text-start">
+                        <label class="form-label text-muted small mb-1">Должность</label>
+                        {{ form.position }}
+                    </div>
+                {% else %}
+                    <h3 class="fw-bold text-light mb-1">{{ employee.first_name }} {{ employee.last_name }}</h3>
+                    <p class="text-muted mb-3">{{ employee.position }}</p>
+                {% endif %}
+
+                {% if is_present %}
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success px-3 py-2 fs-6 rounded-pill w-100">
+                        <i class="bi bi-building-check me-2"></i>В здании
+                    </span>
+                {% else %}
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary px-3 py-2 fs-6 rounded-pill w-100">
+                        <i class="bi bi-building-dash me-2"></i>Нет в офисе
+                    </span>
+                {% endif %}
+
+                {% if not employee.is_active %}
+                    <div class="mt-2">
+                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger w-100 py-2">
+                            <i class="bi bi-archive me-1"></i>Уволен
+                        </span>
+                    </div>
+                {% endif %}
+
+                {% if edit_mode %}
+                    <hr class="border-secondary mt-3">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-check-lg me-2"></i>Сохранить изменения
+                    </button>
+                    <a href="{% url 'employee_profile' employee.id %}" class="btn btn-outline-secondary w-100 mt-2">
+                        Отмена
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Галерея фото -->
+        <div class="col-md-8">
+            <div class="custom-card shadow-sm p-4">
+                <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-3 mb-3">
+                    <h5 class="fw-bold text-light m-0">
+                        <i class="bi bi-images me-2 text-info"></i>
+                        Фотографии для распознавания
+                        <span class="badge bg-secondary ms-2">{{ photos|length }}</span>
+                    </h5>
+                </div>
+
+                <div class="d-flex flex-wrap gap-3 mb-3 pt-3" id="photo-gallery">
+                    {% include 'tracker/partials/_photo_gallery.html' with photos=photos employee=employee edit_mode=edit_mode %}
+                </div>
+
+                {% if edit_mode %}
+                <div class="d-flex gap-2 mb-3">
+                    <button type="button" class="btn btn-outline-info btn-sm" onclick="openWebcamModal()">
+                        <i class="bi bi-camera-fill me-1"></i>Сфоткать с вебкамеры
+                    </button>
+                </div>
+                <div class="border border-secondary border-dashed rounded p-3">
+                    <label class="form-label text-muted small">
+                        <i class="bi bi-upload me-1"></i>Или загрузить файл (можно несколько)
+                    </label>
+                    <input type="file" name="new_photos" accept="image/*" multiple
+                           class="form-control bg-dark text-light border-secondary">
+                    <small class="text-muted">Фото с разных ракурсов улучшают точность распознавания</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</form>
+
+<!-- Таймлайн событий -->
+<div class="custom-card shadow-sm p-4">
+    <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-3 mb-4">
+        <h5 class="fw-bold text-light m-0">
+            <i class="bi bi-calendar-day me-2 text-primary"></i>
+            Активность за {{ selected_date|date:"d M Y" }}
+        </h5>
+        <form method="GET" class="d-flex gap-2 align-items-center">
+            {% if edit_mode %}<input type="hidden" name="edit" value="1">{% endif %}
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"
+                   class="form-control form-control-sm bg-dark text-light border-secondary" style="width:160px">
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-search"></i>
+            </button>
+            {% if selected_date != today %}
+                <a href="?{% if edit_mode %}edit=1&{% endif %}" class="btn btn-sm btn-outline-secondary">Сегодня</a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if page_obj.paginator.count > 0 %}
+        <p class="text-muted small mb-3">Всего событий за день: {{ page_obj.paginator.count }}</p>
+    {% endif %}
+
+    <div class="timeline">
+        {% for log in today_logs %}
+        <div class="timeline-item">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong class="text-light">
+                    {% if log.camera %}{{ log.camera.name }}{% else %}<span class="text-muted">Камера удалена</span>{% endif %}
+                </strong>
+                <span class="badge bg-dark border border-secondary text-muted">{{ log.timestamp|date:"H:i:s" }}</span>
+            </div>
+            <small class="text-muted">
+                Уверенность:
+                {% if log.confidence > 95 %}
+                    <span class="text-success fw-bold">{{ log.confidence }}%</span>
+                {% elif log.confidence > 90 %}
+                    <span class="text-warning fw-bold">{{ log.confidence }}%</span>
+                {% else %}
+                    <span class="text-danger fw-bold">{{ log.confidence }}%</span>
+                {% endif %}
+            </small>
+        </div>
+        {% empty %}
+        <div class="text-muted text-center py-5">
+            <i class="bi bi-camera-video-off fs-1 d-block mb-3"></i>
+            За выбранный день сотрудник не попадал в объективы камер
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="mt-4 d-flex justify-content-center">
+        <ul class="pagination pagination-sm">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link bg-dark border-secondary text-light"
+                       href="?page={{ page_obj.previous_page_number }}&date={{ selected_date|date:'Y-m-d' }}{% if edit_mode %}&edit=1{% endif %}">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+            {% endif %}
+            <li class="page-item disabled">
+                <span class="page-link bg-dark border-secondary text-muted">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link bg-dark border-secondary text-light"
+                       href="?page={{ page_obj.next_page_number }}&date={{ selected_date|date:'Y-m-d' }}{% if edit_mode %}&edit=1{% endif %}">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% if edit_mode %}
+<!-- Модалка вебкамеры -->
+<div class="modal fade" id="webcamModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title text-light"><i class="bi bi-camera-fill me-2 text-info"></i>Снимок с вебкамеры</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopWebcam()"></button>
+      </div>
+      <div class="modal-body text-center p-3">
+
+        <!-- Видео и canvas -->
+        <div id="webcam-video-container" class="mb-3">
+          <video id="webcam-video" autoplay playsinline
+                 class="rounded border border-secondary w-100" style="max-height:320px; background:#000;"></video>
+        </div>
+        <canvas id="webcam-canvas" class="d-none"></canvas>
+
+        <!-- Превью снимка -->
+        <div id="webcam-preview-container" class="d-none mb-3">
+          <img id="webcam-preview" class="rounded border border-secondary w-100" style="max-height:320px;">
+        </div>
+
+        <!-- Статус -->
+        <div id="webcam-status" class="text-muted small mb-2">Инициализация камеры...</div>
+
+        <!-- Кнопки -->
+        <div class="d-flex justify-content-center gap-2">
+          <button id="btn-capture" class="btn btn-primary d-none" onclick="captureFrame()">
+            <i class="bi bi-camera me-1"></i>Снять
+          </button>
+          <button id="btn-retake" class="btn btn-outline-secondary d-none" onclick="retakePhoto()">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Переснять
+          </button>
+          <button id="btn-save" class="btn btn-success d-none" onclick="savePhoto()">
+            <i class="bi bi-check-lg me-1"></i>Сохранить
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let webcamStream = null;
+let capturedBlob = null;
+
+function resetWebcamUI() {
+    capturedBlob = null;
+    document.getElementById('webcam-video-container').classList.remove('d-none');
+    document.getElementById('webcam-preview-container').classList.add('d-none');
+    document.getElementById('btn-capture').classList.add('d-none');
+    document.getElementById('btn-retake').classList.add('d-none');
+    const btnSave = document.getElementById('btn-save');
+    btnSave.classList.add('d-none');
+    btnSave.disabled = false;
+    btnSave.innerHTML = '<i class="bi bi-check-lg me-1"></i>Сохранить';
+    const status = document.getElementById('webcam-status');
+    status.textContent = 'Инициализация камеры...';
+    status.className = 'text-muted small mb-2';
+}
+
+function openWebcamModal() {
+    resetWebcamUI();
+    const modal = new bootstrap.Modal(document.getElementById('webcamModal'));
+    modal.show();
+    startWebcam();
+}
+
+function startWebcam() {
+    const video = document.getElementById('webcam-video');
+    const status = document.getElementById('webcam-status');
+
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
+        .then(stream => {
+            webcamStream = stream;
+            video.srcObject = stream;
+            status.textContent = 'Камера активна. Наведите и нажмите «Снять».';
+            document.getElementById('btn-capture').classList.remove('d-none');
+        })
+        .catch(err => {
+            status.textContent = 'Ошибка доступа к камере: ' + err.message;
+            status.classList.add('text-danger');
+        });
+}
+
+function stopWebcam() {
+    if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+    }
+}
+
+function captureFrame() {
+    const video = document.getElementById('webcam-video');
+    const canvas = document.getElementById('webcam-canvas');
+    const preview = document.getElementById('webcam-preview');
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+
+    canvas.toBlob(blob => {
+        capturedBlob = blob;
+        preview.src = URL.createObjectURL(blob);
+        // Переключаем вид
+        document.getElementById('webcam-video-container').classList.add('d-none');
+        document.getElementById('webcam-preview-container').classList.remove('d-none');
+        document.getElementById('btn-capture').classList.add('d-none');
+        document.getElementById('btn-retake').classList.remove('d-none');
+        document.getElementById('btn-save').classList.remove('d-none');
+        document.getElementById('webcam-status').textContent = 'Снимок сделан. Сохранить?';
+    }, 'image/jpeg', 0.92);
+}
+
+function retakePhoto() {
+    capturedBlob = null;
+    document.getElementById('webcam-video-container').classList.remove('d-none');
+    document.getElementById('webcam-preview-container').classList.add('d-none');
+    document.getElementById('btn-capture').classList.remove('d-none');
+    document.getElementById('btn-retake').classList.add('d-none');
+    document.getElementById('btn-save').classList.add('d-none');
+    document.getElementById('webcam-status').textContent = 'Наведите и нажмите «Снять».';
+}
+
+function savePhoto() {
+    if (!capturedBlob) return;
+
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Загрузка...';
+
+    const formData = new FormData();
+    formData.append('photo', capturedBlob, 'webcam_' + Date.now() + '.jpg');
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch("{% url 'capture_employee_photo' employee.pk %}", {
+        method: 'POST',
+        body: formData,
+    })
+    .then(r => {
+        if (!r.ok) throw new Error('Ошибка сервера');
+        return r.text();
+    })
+    .then(html => {
+        // Убираем заглушку "нет фото" если есть
+        const placeholder = document.getElementById('no-photos-placeholder');
+        if (placeholder) placeholder.remove();
+
+        // Вставляем новое фото в галерею
+        const gallery = document.getElementById('photo-gallery');
+        gallery.insertAdjacentHTML('beforeend', html);
+
+        // Сбрасываем UI и переходим к режиму "сделать ещё снимок"
+        resetWebcamUI();
+        stopWebcam();
+        startWebcam();
+
+        // Показываем toast
+        if (typeof showToast === 'function') showToast('Фото сохранено!');
+    })
+    .catch(err => {
+        document.getElementById('webcam-status').textContent = 'Ошибка: ' + err.message;
+        document.getElementById('webcam-status').className = 'text-danger small mb-2';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Сохранить';
+    });
+}
+
+// Останавливаем камеру при закрытии модалки
+document.getElementById('webcamModal').addEventListener('hidden.bs.modal', stopWebcam);
+</script>
+{% endif %}
+
+{% endblock %}

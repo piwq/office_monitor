@@ -1,0 +1,5 @@
+{% for photo in photos %}
+    {% include 'tracker/partials/_photo_thumb.html' with photo=photo employee=employee edit_mode=edit_mode %}
+{% empty %}
+    <p class="text-muted small mt-2">Нет фотографий. Добавьте фото для распознавания.</p>
+{% endfor %}

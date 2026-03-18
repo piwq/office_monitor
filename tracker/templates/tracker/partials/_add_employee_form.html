@@ -1,0 +1,22 @@
+<form hx-post="{% url 'add_employee' %}"
+      hx-target="#employee-table-body"
+      hx-swap="afterbegin"
+      hx-encoding="multipart/form-data">
+    <div class="mb-3">
+        <label class="form-label text-muted">Имя</label>
+        {{ form.first_name }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label text-muted">Фамилия</label>
+        {{ form.last_name }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label text-muted">Должность</label>
+        {{ form.position }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label text-muted">Фото лица (для ML)</label>
+        {{ form.photo }}
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Сохранить</button>
+</form>

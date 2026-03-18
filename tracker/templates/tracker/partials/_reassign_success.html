@@ -1,0 +1,38 @@
+<div class="custom-card shadow-sm p-4" id="reassign-card">
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-3">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>Привязка сохранена{% if log.employee %}: <strong>{{ log.employee.first_name }} {{ log.employee.last_name }}</strong>{% endif %}</span>
+    </div>
+    <h5 class="fw-bold mb-3"><i class="bi bi-person-check me-2 text-warning"></i>Изменить привязку</h5>
+    <form hx-post="{% url 'reassign_detection_log' log.pk %}"
+          hx-target="#reassign-card"
+          hx-swap="outerHTML">
+        {% csrf_token %}
+        <div class="mb-2">
+            <input type="text" id="emp-search" class="form-control form-control-sm bg-dark text-light border-secondary"
+                   placeholder="Поиск сотрудника...">
+        </div>
+        <select name="employee_id" id="emp-select"
+                class="form-select bg-dark text-light border-secondary mb-3" size="5">
+            <option value="">— Не определён</option>
+            {% for emp in employees %}
+                <option value="{{ emp.id }}"
+                        data-name="{{ emp.first_name|lower }} {{ emp.last_name|lower }}"
+                        {% if log.employee_id == emp.id %}selected{% endif %}>
+                    {{ emp.first_name }} {{ emp.last_name }}{% if emp.position %} — {{ emp.position }}{% endif %}
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-warning w-100">
+            <i class="bi bi-check-lg me-2"></i>Сохранить привязку
+        </button>
+    </form>
+    <script>
+    document.getElementById('emp-search').addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('#emp-select option').forEach(opt => {
+            opt.style.display = ((opt.getAttribute('data-name') || '').includes(q) || opt.value === '') ? '' : 'none';
+        });
+    });
+    </script>
+</div>

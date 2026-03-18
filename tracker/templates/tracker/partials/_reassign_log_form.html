@@ -1,0 +1,31 @@
+<tr id="log-row-{{ log.pk }}" class="table-warning">
+    <td class="px-4" colspan="2">
+        <small class="text-muted">{{ log.timestamp|date:"d M Y, H:i:s" }}</small>
+    </td>
+    <td colspan="3">
+        <form hx-post="{% url 'reassign_detection_log' log.pk %}"
+              hx-target="#log-row-{{ log.pk }}"
+              hx-swap="outerHTML"
+              class="d-flex gap-2 align-items-center">
+            {% csrf_token %}
+            <select name="employee_id" class="form-select form-select-sm bg-dark text-light border-secondary" style="max-width:250px;">
+                <option value="">— Неизвестный сотрудник</option>
+                {% for emp in employees %}
+                    <option value="{{ emp.id }}" {% if log.employee_id == emp.id %}selected{% endif %}>
+                        {{ emp.first_name }} {{ emp.last_name }}
+                    </option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Привязать
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm"
+                    hx-get="{% url 'reassign_detection_log' log.pk %}?cancel=1"
+                    hx-target="#log-row-{{ log.pk }}"
+                    hx-swap="outerHTML">
+                Отмена
+            </button>
+        </form>
+    </td>
+    <td></td>
+</tr>

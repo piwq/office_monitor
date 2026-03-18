@@ -1,0 +1,63 @@
+<tr id="employee-row-{{ employee.id }}" style="transition: all 0.5s ease-out;">
+    <td class="px-4 py-3">
+        <div class="d-flex align-items-center">
+            {% if employee.avatar_url %}
+                <img src="{{ employee.avatar_url }}" alt="Photo" class="rounded-circle me-3 border border-secondary shadow-sm" style="width: 45px; height: 45px; object-fit: cover;">
+            {% else %}
+                <div class="rounded-circle bg-secondary d-flex justify-content-center align-items-center text-white fw-bold me-3 shadow-sm" style="width: 45px; height: 45px;">
+                    {{ employee.first_name|first }}{{ employee.last_name|first }}
+                </div>
+            {% endif %}
+            <div>
+                <strong class="d-block text-light fs-5">{{ employee.first_name }} {{ employee.last_name }}</strong>
+                <small class="text-muted text-uppercase" style="font-size: 0.75rem;">ID: {{ employee.id }}</small>
+            </div>
+        </div>
+    </td>
+    <td>
+        <span class="badge bg-dark border border-secondary text-light px-3 py-2 rounded-pill">
+            {{ employee.position }}
+        </span>
+    </td>
+    <td>
+        {% if employee.is_active %}
+            <span class="badge bg-success bg-opacity-10 text-success border border-success">Активен</span>
+        {% else %}
+            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary">В архиве</span>
+        {% endif %}
+    </td>
+    <td class="text-end px-4">
+        <div class="btn-group shadow-sm">
+            <a href="{% url 'employee_profile' employee.id %}" class="btn btn-outline-secondary btn-sm" title="Профиль">
+                <i class="bi bi-person-vcard"></i>
+            </a>
+
+            {% if employee.is_active %}
+                <button class="btn btn-outline-secondary btn-sm"
+                        hx-get="{% url 'edit_employee' employee.id %}"
+                        hx-target="#edit-modal-container"
+                        title="Редактировать">
+                    <i class="bi bi-pencil"></i>
+                </button>
+
+                <button class="btn btn-outline-danger btn-sm"
+                        hx-post="{% url 'fire_employee' employee.id %}"
+                        hx-confirm="Перевести {{ employee.first_name }} в архив?"
+                        hx-target="#employee-row-{{ employee.id }}"
+                        hx-swap="outerHTML swap:1s"
+                        title="В архив">
+                    <i class="bi bi-archive-fill"></i>
+                </button>
+            {% else %}
+                <button class="btn btn-outline-success btn-sm"
+                        hx-post="{% url 'restore_employee' employee.id %}"
+                        hx-confirm="Восстановить {{ employee.first_name }}?"
+                        hx-target="#employee-row-{{ employee.id }}"
+                        hx-swap="outerHTML"
+                        title="Восстановить">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+            {% endif %}
+        </div>
+    </td>
+</tr>

@@ -1,0 +1,156 @@
+{% extends 'tracker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold m-0">Журнал событий</h2>
+    <a href="?{{ request.GET.urlencode }}&export=csv" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-file-earmark-spreadsheet me-2"></i>Экспорт CSV
+    </a>
+</div>
+
+<div class="custom-card shadow-sm p-4 mb-4">
+    <form method="GET" action="{% url 'event_logs' %}" class="row g-3">
+        <div class="col-md-3">
+            <label class="form-label text-muted small">Сотрудник</label>
+            <select name="employee" class="form-select bg-dark text-light border-secondary">
+                <option value="">Все сотрудники</option>
+                {% for emp in employees %}
+                    <option value="{{ emp.id }}" {% if request.GET.employee == emp.id|stringformat:"s" %}selected{% endif %}>
+                        {{ emp.first_name }} {{ emp.last_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-muted small">Камера</label>
+            <select name="camera" class="form-select bg-dark text-light border-secondary">
+                <option value="">Все</option>
+                {% for cam in cameras %}
+                    <option value="{{ cam.id }}" {% if request.GET.camera == cam.id|stringformat:"s" %}selected{% endif %}>
+                        {{ cam.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-muted small">Дата с</label>
+            <input type="date" name="date_from" class="form-control bg-dark text-light border-secondary" value="{{ request.GET.date_from }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-muted small">Дата по</label>
+            <input type="date" name="date_to" class="form-control bg-dark text-light border-secondary" value="{{ request.GET.date_to }}">
+        </div>
+        <div class="col-md-3 d-flex align-items-end gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel-fill me-2"></i>Фильтровать</button>
+            <a href="{% url 'event_logs' %}" class="btn btn-outline-secondary">Сброс</a>
+        </div>
+    </form>
+</div>
+
+<div class="custom-card shadow-sm overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0 align-middle">
+            <thead class="table-active text-muted">
+                <tr>
+                    <th class="py-3 px-4" style="width:54px"></th>
+                    <th>Дата и Время</th>
+                    <th>Сотрудник</th>
+                    <th>Локация</th>
+                    <th>Уверенность AI</th>
+                    <th class="text-center" style="width: 90px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr id="log-row-{{ log.pk }}" style="cursor:pointer" onclick="if(!event.target.closest('button,.btn-group'))window.location='{% url 'detection_log_detail' log.pk %}'">
+                    <td class="px-4">
+                        {% if log.snapshot %}
+                            <img src="{{ log.snapshot.url }}" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #444;">
+                        {% else %}
+                            <span class="text-muted" style="font-size:1.3rem;"><i class="bi bi-camera-video-off"></i></span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">{{ log.timestamp|date:"d M Y, H:i:s" }}</td>
+                    <td>
+                        {% if log.employee %}
+                            <span class="text-info fw-bold">{{ log.employee.first_name }} {{ log.employee.last_name }}</span>
+                        {% else %}
+                            <span class="text-muted fst-italic">Удалённый сотрудник</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if log.camera %}
+                            <span class="badge bg-dark border border-secondary">{{ log.camera.name }}</span>
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if log.confidence > 60 %}
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success">{{ log.confidence }}%</span>
+                        {% elif log.confidence > 35 %}
+                            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning">{{ log.confidence }}%</span>
+                        {% else %}
+                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">{{ log.confidence }}%</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center" onclick="event.stopPropagation()">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    hx-get="{% url 'reassign_detection_log' log.pk %}"
+                                    hx-target="#log-row-{{ log.pk }}"
+                                    hx-swap="outerHTML"
+                                    title="Привязать к сотруднику">
+                                <i class="bi bi-person-check"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn btn-outline-danger"
+                                    hx-post="{% url 'delete_detection_log' log.pk %}"
+                                    hx-target="#log-row-{{ log.pk }}"
+                                    hx-swap="outerHTML"
+                                    hx-confirm="Удалить этот лог?"
+                                    title="Удалить">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-5">Записи не найдены</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-4 d-flex justify-content-center">
+    <ul class="pagination pagination-sm">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light" href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode }}">
+                    <i class="bi bi-chevron-left"></i>
+                </a>
+            </li>
+        {% endif %}
+
+        <li class="page-item disabled">
+            <span class="page-link bg-dark border-secondary text-muted">
+                Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+            </span>
+        </li>
+
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light" href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode }}">
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
